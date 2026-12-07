@@ -75,7 +75,7 @@ plugin:
 
 extraInitContainers:
   - name: install-shims
-    image: registry.cern.ch/interlink/firecrest-bridge:0.1.0
+    image: ghcr.io/interlink-hq/interlink-firecrest-plugin/firecrest-bridge:0.3.1
     args: ["install-shims", "/opt/firecrest-bridge"]
     volumeMounts:
       - name: bridge-shims
@@ -86,7 +86,7 @@ extraInitContainers:
 # come from the firecrest-env Secret, created beforehand (README).
 extraContainers:
   - name: firecrest-bridge
-    image: registry.cern.ch/interlink/firecrest-bridge:0.1.0
+    image: ghcr.io/interlink-hq/interlink-firecrest-plugin/firecrest-bridge:0.3.1
     args: ["daemon", "--config", ""]
     envFrom:
       - secretRef:
