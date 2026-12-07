@@ -1,4 +1,4 @@
-module github.com/matbun/interlink-firecrest-plugin
+module github.com/interlink-hq/interlink-firecrest-plugin
 
 go 1.26.0
 

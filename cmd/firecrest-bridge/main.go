@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/bridge"
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/bridge"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 var version = "dev"

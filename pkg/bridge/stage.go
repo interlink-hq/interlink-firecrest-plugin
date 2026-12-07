@@ -16,7 +16,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // StageRemote is the part of FirecREST a stage run uses; *firecrest.Client

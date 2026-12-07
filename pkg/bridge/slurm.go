@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // The emulated commands print what Slurm 24.11 prints for the same arguments,
