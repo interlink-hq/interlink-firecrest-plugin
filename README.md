@@ -78,6 +78,8 @@ with every values file (`test/render/run.sh`), and builds the bridge image for
 amd64 and arm64 without pushing it; `e2e.yaml` runs both
 scripts above on a GitHub runner. Publishing a GitHub release tagged `X.Y.Z`
 runs `release.yaml`, which pushes
+`ghcr.io/interlink-hq/interlink-firecrest-plugin/firecrest-bridge:X.Y.Z` with
+the workflow's `GITHUB_TOKEN`, and
 `registry.cern.ch/interlink/firecrest-bridge:X.Y.Z` with the `HARBOR_USERNAME`
 and `HARBOR_PASSWORD` secrets of the `harbor` environment.
 
