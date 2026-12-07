@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // fakeRemote is an in-memory FirecREST: a filesystem and a scheduler.

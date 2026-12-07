@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // Remote is the part of FirecREST the bridge uses; *firecrest.Client implements it.

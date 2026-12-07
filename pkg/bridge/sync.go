@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // smallFile is the size up to which a changed remote file is fetched whole.

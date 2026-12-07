@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/matbun/interlink-firecrest-plugin/pkg/firecrest"
+	"github.com/interlink-hq/interlink-firecrest-plugin/pkg/firecrest"
 )
 
 // What FirecREST answers when sbatch, or an upload, outlives its SSH timeout.
