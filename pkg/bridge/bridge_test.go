@@ -16,12 +16,39 @@ import (
 )
 
 // Copied from interlink-slurm-plugin pkg/slurm (Status.go, prepare.go at
-// 0.6.3-pre2): the shim output has to keep matching what the plugin parses.
+// 0.6.4-pre3): the shim output has to keep matching what the plugin parses.
 const (
-	pluginStatePattern    = `(CD|CG|F|OOM|PD|PR|R|ST|S|TO)`
 	pluginExitCodePattern = `([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\s`
 	pluginJIDPattern      = `Submitted batch job (?P<jid>\d+)`
 )
+
+// pluginStateAlias is the plugin's slurmStateAlias.
+var pluginStateAlias = map[string]string{
+	"RS": "R", "SI": "R", "SO": "CG", "RQ": "PD", "RH": "PD", "RF": "PD",
+	"RD": "PD", "SE": "PD", "RV": "R", "NF": "F", "BF": "F", "DL": "F",
+}
+
+// pluginState reads the state as the plugin's squeueState does: the second
+// field of the first line, through pluginStateAlias.
+func pluginState(stdout string) string {
+	for _, line := range strings.Split(stdout, "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 {
+			if alias, ok := pluginStateAlias[fields[1]]; ok {
+				return alias
+			}
+			return fields[1]
+		}
+	}
+	return ""
+}
+
+// squeueCodes are the codes squeue prints for StateCompact: what
+// job_state_string_compact returns in Slurm 24.11 (src/common/slurm_protocol_defs.c).
+var squeueCodes = map[string]bool{
+	"CG": true, "SO": true, "CF": true, "RS": true, "RQ": true, "RF": true, "RH": true, "SE": true,
+	"ST": true, "RV": true, "RD": true, "SI": true, "PD": true, "R": true, "S": true, "CD": true,
+	"CA": true, "F": true, "TO": true, "NF": true, "PR": true, "BF": true, "DL": true, "OOM": true,
+}
 
 type fixture struct {
 	t      *testing.T
@@ -163,9 +190,11 @@ func TestSqueueMatchesSlurmAndPluginParsing(t *testing.T) {
 		{"RUNNING", 0, 0, "0:0                 R                   \n", "R"},
 		{"COMPLETED", 0, 0, "0:0                 CD                  \n", "CD"},
 		{"FAILED", 3, 0, "3:0                 F                   \n", "F"},
-		{"CANCELLED by 1001", 0, 15, "0:15                CA                  \n", ""},
+		{"CANCELLED by 1001", 0, 15, "0:15                CA                  \n", "CA"},
 		{"OUT_OF_MEMORY", 0, 125, "0:125               OOM                 \n", "OOM"},
 		{"TIMEOUT", 0, 0, "0:0                 TO                  \n", "TO"},
+		{"LAUNCH_FAILED", 1, 0, "1:0                 F                   \n", "F"},
+		{"POWER_UP_NODE", 0, 0, "0:0                 CF                  \n", "CF"},
 	} {
 		f.remote.setState(id, tc.state, tc.exit, tc.signal)
 		res := f.b.Exec(context.Background(), "squeue", args)
@@ -175,12 +204,22 @@ func TestSqueueMatchesSlurmAndPluginParsing(t *testing.T) {
 		if res.Stdout != tc.line {
 			t.Errorf("%s: got %q, want %q", tc.state, res.Stdout, tc.line)
 		}
-		if got := regexp.MustCompile(pluginStatePattern).FindString(res.Stdout); got != tc.pluginState {
+		if got := pluginState(res.Stdout); got != tc.pluginState {
 			t.Errorf("%s: plugin reads state %q, want %q", tc.state, got, tc.pluginState)
 		}
 		// The plugin indexes the exit code match without a check; no match panics.
 		if regexp.MustCompile(pluginExitCodePattern).FindStringSubmatch(res.Stdout) == nil {
 			t.Errorf("%s: plugin exit code regex does not match %q", tc.state, res.Stdout)
+		}
+	}
+}
+
+// Every state FirecREST may report comes out as a code squeue prints: the
+// plugin has no case for any other and ends the job.
+func TestCompactStatesAreSqueueCodes(t *testing.T) {
+	for state, code := range compactStates {
+		if !squeueCodes[code] {
+			t.Errorf("%s maps to %q, which squeue never prints", state, code)
 		}
 	}
 }
@@ -481,8 +520,8 @@ func TestShimRoundTripOverSocket(t *testing.T) {
 	}
 
 	errOut.Reset()
-	if code := RunShim("squeue", []string{"--me"}, filepath.Join(t.TempDir(), "none.sock"), &out, &errOut); code != 1 || errOut.Len() == 0 {
-		t.Fatal("an unreachable daemon must fail with a message on stderr")
+	if code := RunShim("squeue", []string{"--me"}, filepath.Join(t.TempDir(), "none.sock"), &out, &errOut); code != 255 || errOut.Len() == 0 {
+		t.Fatalf("an unreachable daemon must exit 255, as ssh does, with a message on stderr: code %d", code)
 	}
 }
 

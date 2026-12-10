@@ -106,6 +106,18 @@ func transientStatus(code int) bool {
 	return code == http.StatusBadGateway || code == http.StatusServiceUnavailable || code == http.StatusGatewayTimeout
 }
 
+// Unreachable reports whether a call failed because the cluster could not be
+// reached, rather than refused: the call failed transiently (and was retried
+// already), never reached FirecREST, or FirecREST answered 424, which it does
+// when it cannot open its SSH connection to the cluster.
+func Unreachable(err error) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) && apiErr.Status == http.StatusFailedDependency {
+		return true
+	}
+	return Transient(err) || NotSent(err)
+}
+
 // NotSent reports whether a call that failed with err never reached FirecREST:
 // no connection, or no token. A submission that failed so did not queue a job.
 func NotSent(err error) bool {

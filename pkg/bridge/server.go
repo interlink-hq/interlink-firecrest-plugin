@@ -64,6 +64,7 @@ func Listen(socket string) (net.Listener, error) {
 
 // RunShim forwards one Slurm command to the daemon and prints its result. It is
 // what runs when the bridge binary is invoked as sbatch, squeue, scancel or sinfo.
+// Without an answer from the daemon it exits 255, as ssh does without the host.
 func RunShim(cmd string, args []string, socket string, stdout, stderr io.Writer) int {
 	timeout := 2 * time.Minute
 	if cmd == "sbatch" {
@@ -84,18 +85,18 @@ func RunShim(cmd string, args []string, socket string, stdout, stderr io.Writer)
 	resp, err := client.Post("http://bridge/exec", "application/json", bytes.NewReader(body))
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: error: firecrest-bridge daemon unreachable at %s: %v\n", cmd, socket, err)
-		return 1
+		return exitUnreachable
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(resp.Body)
 		fmt.Fprintf(stderr, "%s: error: firecrest-bridge daemon: %s %s\n", cmd, resp.Status, bytes.TrimSpace(msg))
-		return 1
+		return exitUnreachable
 	}
 	var res Result
 	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
 		fmt.Fprintf(stderr, "%s: error: firecrest-bridge daemon: bad answer: %v\n", cmd, err)
-		return 1
+		return exitUnreachable
 	}
 	io.WriteString(stdout, res.Stdout)
 	io.WriteString(stderr, res.Stderr)

@@ -53,6 +53,21 @@ func fail(format string, args ...any) Result {
 	return Result{Stderr: msg, Code: 1}
 }
 
+// exitUnreachable is what a shim exits with when the cluster could not be
+// reached: ssh's code when it cannot reach the host. The plugin then tries the
+// command again later, where any other failure fails the pod.
+const exitUnreachable = 255
+
+// failRemote is fail for a FirecREST call that failed with err: exit 255 when
+// the cluster could not be reached, 1 when FirecREST or Slurm refused the call.
+func failRemote(err error, format string, args ...any) Result {
+	res := fail(format, args...)
+	if firecrest.Unreachable(err) {
+		res.Code = exitUnreachable
+	}
+	return res
+}
+
 // Bridge is the daemon state: the jobs it submitted and the directories it mirrors.
 type Bridge struct {
 	cfg    Config
