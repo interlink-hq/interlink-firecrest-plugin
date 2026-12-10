@@ -17,6 +17,8 @@ import (
 // so the plugin parses them exactly as it parses the real ones.
 
 // compactStates maps Slurm's long job state names to squeue's StateCompact codes.
+// squeue prints no code of its own for LAUNCH_FAILED and POWER_UP_NODE; they
+// read as a failed job and as nodes booting.
 var compactStates = map[string]string{
 	"BOOT_FAIL":     "BF",
 	"CANCELLED":     "CA",
@@ -25,11 +27,11 @@ var compactStates = map[string]string{
 	"CONFIGURING":   "CF",
 	"DEADLINE":      "DL",
 	"FAILED":        "F",
-	"LAUNCH_FAILED": "LF",
+	"LAUNCH_FAILED": "F",
 	"NODE_FAIL":     "NF",
 	"OUT_OF_MEMORY": "OOM",
 	"PENDING":       "PD",
-	"POWER_UP_NODE": "PU",
+	"POWER_UP_NODE": "CF",
 	"PREEMPTED":     "PR",
 	"REQUEUED":      "RQ",
 	"REQUEUE_FED":   "RF",
@@ -49,7 +51,7 @@ var compactStates = map[string]string{
 // activeStates are the codes of jobs that may still write to their directory.
 var activeStates = map[string]bool{
 	"PD": true, "R": true, "S": true, "CG": true, "CF": true, "RQ": true, "RF": true,
-	"RH": true, "RS": true, "SI": true, "SO": true, "RD": true, "PU": true,
+	"RH": true, "RS": true, "SI": true, "SO": true, "RD": true,
 }
 
 // compactState turns FirecREST's state ("CANCELLED by 1001", "RUNNING") into a
@@ -97,10 +99,10 @@ func (b *Bridge) sbatch(ctx context.Context, args []string) Result {
 	seen := make(map[string]map[string]fileMeta, len(dirs))
 	for _, d := range dirs {
 		if err := b.uploadDir(ctx, d); err != nil {
-			return fail("sbatch: error: staging %s through FirecREST: %v", d, err)
+			return failRemote(err, "sbatch: error: staging %s through FirecREST: %v", d, err)
 		}
 		if seen[d], err = b.listFiles(ctx, d); err != nil {
-			return fail("sbatch: error: listing %s through FirecREST: %v", d, err)
+			return failRemote(err, "sbatch: error: listing %s through FirecREST: %v", d, err)
 		}
 	}
 	id, err := b.submit(ctx, jobName(script, string(text)), firecrest.JobSpec{
@@ -109,7 +111,7 @@ func (b *Bridge) sbatch(ctx context.Context, args []string) Result {
 		Account:          b.cfg.Account,
 	})
 	if err != nil {
-		return fail("sbatch: error: %v", err)
+		return failRemote(err, "sbatch: error: %v", err)
 	}
 
 	b.mu.Lock()
@@ -300,7 +302,7 @@ func (b *Bridge) squeue(ctx context.Context, args []string) Result {
 
 	if len(ids) == 0 {
 		if err := b.ping(ctx); err != nil {
-			return fail("squeue: error: FirecREST unreachable: %v", err)
+			return failRemote(err, "squeue: error: FirecREST unreachable: %v", err)
 		}
 		return ok(squeueHeader)
 	}
@@ -328,7 +330,7 @@ func (b *Bridge) squeue(ctx context.Context, args []string) Result {
 			return fail("slurm_load_jobs error: Invalid job id specified")
 		}
 		if err != nil {
-			return fail("squeue: error: %v", err)
+			return failRemote(err, "squeue: error: %v", err)
 		}
 		code := b.setState(id, j)
 		if isTerminal(code) {
@@ -433,7 +435,7 @@ func (b *Bridge) scancel(ctx context.Context, args []string) Result {
 			return fail("scancel: error: option %q is not supported by firecrest-bridge", a)
 		}
 		if err := b.remote.CancelJob(ctx, a); err != nil && !firecrest.IsNotFound(err) && !b.finished(ctx, a) {
-			return fail("scancel: error: %v", err)
+			return failRemote(err, "scancel: error: %v", err)
 		}
 		b.log.Info("cancelled", "job", a)
 	}
@@ -479,7 +481,7 @@ func (b *Bridge) sinfo(ctx context.Context, args []string) Result {
 
 	nodes, err := b.remote.Nodes(ctx)
 	if err != nil {
-		return fail("sinfo: error: %v", err)
+		return failRemote(err, "sinfo: error: %v", err)
 	}
 	switch {
 	case asJSON:
@@ -487,7 +489,7 @@ func (b *Bridge) sinfo(ctx context.Context, args []string) Result {
 	case summary:
 		parts, err := b.remote.Partitions(ctx)
 		if err != nil {
-			return fail("sinfo: error: %v", err)
+			return failRemote(err, "sinfo: error: %v", err)
 		}
 		return ok(sinfoSummary(parts, nodes))
 	case perNode && format != "":

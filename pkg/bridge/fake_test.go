@@ -35,6 +35,7 @@ type fakeRemote struct {
 	onLs    func(path string) // runs before each Ls, as if during the call
 	nodes   []firecrest.Node
 	parts   []firecrest.Partition
+	errs    map[string]error // what a method fails with, by name ("Upload")
 }
 
 type fakeFile struct {
@@ -61,6 +62,7 @@ func newFakeRemote() *fakeRemote {
 		dirs:  map[string]bool{"/": true},
 		links: map[string]string{},
 		jobs:  map[string]*firecrest.Job{},
+		errs:  map[string]error{},
 		nodes: []firecrest.Node{
 			{Name: "nid001", CPUs: 2, AllocCPUs: 1, FreeMemory: 15650, AllocMemory: 1000, State: []string{"MIXED"}, Partitions: []string{"normal", "debug"}},
 		},
@@ -157,6 +159,9 @@ func (f *fakeRemote) GetJob(_ context.Context, id string) (*firecrest.Job, error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.gets++
+	if err := f.errs["GetJob"]; err != nil {
+		return nil, err
+	}
 	j, ok := f.jobs[id]
 	if !ok {
 		return nil, notFound("/compute/sys/jobs/" + id)
@@ -168,6 +173,9 @@ func (f *fakeRemote) GetJob(_ context.Context, id string) (*firecrest.Job, error
 func (f *fakeRemote) CancelJob(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.errs["CancelJob"]; err != nil {
+		return err
+	}
 	j, ok := f.jobs[id]
 	if !ok {
 		return notFound("/compute/sys/jobs/" + id)
@@ -181,7 +189,11 @@ func (f *fakeRemote) CancelJob(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *fakeRemote) Nodes(context.Context) ([]firecrest.Node, error) { return f.nodes, nil }
+func (f *fakeRemote) Nodes(context.Context) ([]firecrest.Node, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.nodes, f.errs["Nodes"]
+}
 
 func (f *fakeRemote) Partitions(context.Context) ([]firecrest.Partition, error) {
 	return f.parts, nil
@@ -191,6 +203,9 @@ func (f *fakeRemote) UserInfo(context.Context) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pings++
+	if err := f.errs["UserInfo"]; err != nil {
+		return "", err
+	}
 	return "fireuser", nil
 }
 
@@ -201,6 +216,9 @@ func (f *fakeRemote) Ls(_ context.Context, path string, recursive, dereference b
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lsCalls++
+	if err := f.errs["Ls"]; err != nil {
+		return nil, err
+	}
 	if !f.dirs[path] {
 		return nil, notFound(path)
 	}
@@ -273,6 +291,9 @@ func (f *fakeRemote) Mkdir(_ context.Context, path string, parent bool) error {
 func (f *fakeRemote) Upload(_ context.Context, dir, name string, data []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.errs["Upload"]; err != nil {
+		return err
+	}
 	if !f.dirs[dir] {
 		return notFound(dir)
 	}
